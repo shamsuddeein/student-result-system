@@ -1,0 +1,266 @@
+==========================================================
+SYSTEM SPECIFICATION DOCUMENT
+Project : Web-Based Student Result Analysis and Visualization System
+Version : 1.0
+==========================================================
+
+PROJECT OVERVIEW
+----------------
+A web-based application for a polytechnic institution that replaces
+manual result management. It stores student academic results, computes
+grades and GPA automatically, analyzes performance, and presents results
+through graphical charts and printable reports.
+
+TECH STACK
+----------
+Backend         : PHP 8.x  (no framework — pure PHP only)
+Database        : MySQL 8.x
+Frontend        : HTML5, CSS3, Bootstrap 5.3.x
+Charts          : Chart.js 4.x (CDN)
+Tables          : DataTables 1.13.x with Bootstrap 5 (CDN)
+Icons           : Bootstrap Icons 1.x (CDN)
+Font            : Inter (Google Fonts CDN)
+Note            : All libraries loaded from CDN, no local download needed
+
+USER ROLES
+----------
+Admin
+  - Full system access
+  - Manage users, students, courses, results
+  - View all analysis and reports
+  - Add, edit, delete all records
+
+Lecturer
+  - Enter and edit results
+  - View student results and analysis reports
+  - Cannot manage users or system settings
+
+DATABASE SCHEMA
+---------------
+
+Table: users
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+  name        VARCHAR(150) NOT NULL
+  email       VARCHAR(100) NOT NULL UNIQUE
+  password    VARCHAR(255) NOT NULL
+  role        ENUM('admin','lecturer') NOT NULL DEFAULT 'lecturer'
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+
+Table: students
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+  reg_number  VARCHAR(50) NOT NULL UNIQUE
+  full_name   VARCHAR(200) NOT NULL
+  department  VARCHAR(150) NOT NULL
+  level       ENUM('ND1','ND2','HND1','HND2') NOT NULL
+  gender      ENUM('Male','Female') NOT NULL
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+
+Table: courses
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+  course_code VARCHAR(20) NOT NULL UNIQUE
+  course_name VARCHAR(200) NOT NULL
+  credit_unit TINYINT UNSIGNED NOT NULL
+  department  VARCHAR(150) NOT NULL
+  semester    ENUM('First','Second') NOT NULL
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+
+Table: results
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+  student_id  INT UNSIGNED NOT NULL
+  course_id   INT UNSIGNED NOT NULL
+  score       DECIMAL(5,2) NOT NULL
+  grade       CHAR(2) NOT NULL
+  grade_point DECIMAL(3,1) NOT NULL
+  semester    ENUM('First','Second') NOT NULL
+  session     VARCHAR(20) NOT NULL        (e.g. "2023/2024")
+  entered_by  INT UNSIGNED NOT NULL       (foreign key to users.id)
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+  FOREIGN KEY (course_id)  REFERENCES courses(id)  ON DELETE CASCADE
+  FOREIGN KEY (entered_by) REFERENCES users(id)
+  UNIQUE KEY  unique_result (student_id, course_id, semester, session)
+
+GRADING SYSTEM  (Nigerian Polytechnic Standard)
+-----------------------------------------------
+Score        Grade    Grade Point
+70 - 100     A        4.0
+60 - 69      B        3.0
+50 - 59      C        2.0
+45 - 49      D        1.0
+0  - 44      F        0.0
+
+Pass mark: 45. Any score below 45 is a Fail.
+
+GPA FORMULA
+-----------
+GPA = SUM(grade_point x credit_unit) / SUM(credit_unit)
+Calculated per student, per semester, per session.
+CGPA = cumulative across all semesters.
+
+GPA CLASS INTERPRETATION
+------------------------
+3.50 to 4.00   Distinction
+3.00 to 3.49   Upper Credit
+2.00 to 2.99   Lower Credit
+1.00 to 1.99   Pass
+0.00 to 0.99   Fail
+
+FOLDER STRUCTURE
+----------------
+project_root/
+├── config/
+│   └── db.php
+├── includes/
+│   ├── functions.php
+│   ├── auth_check.php
+│   ├── header.php
+│   └── footer.php
+├── auth/
+│   ├── login.php
+│   └── logout.php
+├── dashboard/
+│   └── index.php
+├── students/
+│   ├── index.php
+│   ├── add.php
+│   ├── edit.php
+│   ├── delete.php
+│   └── view.php
+├── courses/
+│   ├── index.php
+│   ├── add.php
+│   ├── edit.php
+│   └── delete.php
+├── results/
+│   ├── index.php
+│   ├── add.php
+│   ├── edit.php
+│   ├── delete.php
+│   └── analysis.php
+├── reports/
+│   └── print_result.php
+├── users/
+│   ├── index.php
+│   ├── add.php
+│   └── delete.php
+├── assets/
+│   ├── css/
+│   │   └── style.css
+│   └── js/
+│       └── app.js
+├── db_setup.sql
+└── index.php
+
+SYSTEM PAGES AND FEATURES
+--------------------------
+
+1. Login (auth/login.php)
+   - Email + password form
+   - Session set on success
+   - No registration link, no forgot password
+
+2. Dashboard (dashboard/index.php)
+   - Summary cards: Total Students, Total Courses, Total Results, Pass Rate
+   - Bar chart: Top 10 students by GPA
+   - Pie chart: Grade distribution (A/B/C/D/F counts)
+   - Table: Last 10 result entries
+
+3. Students List (students/index.php)
+   - DataTable: Reg No, Name, Department, Level, Gender, Actions
+   - Actions: View, Edit, Delete
+
+4. Add Student (students/add.php)
+   - Fields: Reg Number, Full Name, Department, Level, Gender
+   - Validation: all required, reg_number must be unique
+
+5. Edit Student (students/edit.php?id=X)
+   - Pre-filled form, same validation as add
+
+6. View Student (students/view.php?id=X)
+   - Student info card
+   - Results table (all results for this student)
+   - GPA displayed per semester
+   - Line chart: score per course
+   - Print button (links to print_result.php)
+
+7. Courses List (courses/index.php)
+   - DataTable: Code, Name, Credit Units, Department, Semester, Actions
+
+8. Add/Edit Course
+   - Fields: Code, Name, Credit Units (1-6), Department, Semester
+   - Validation: code unique, credit_unit integer 1-6
+
+9. Enter Result (results/add.php)
+   - Fields: Student (dropdown), Course (dropdown), Score, Semester, Session
+   - Live grade preview as score is typed (JavaScript, no reload)
+   - Prevents duplicate entry (same student+course+semester+session)
+
+10. Results List (results/index.php)
+    - Filter by semester and session
+    - DataTable: Student, Course, Score, Grade, Semester, Session, Entered By, Actions
+
+11. Analysis (results/analysis.php)
+    - Filters: Department, Level, Semester, Session
+    - Summary cards: Total Students, Average Score, Pass Count, Fail Count
+    - Bar chart: Grade counts per letter (A,B,C,D,F)
+    - Pie chart: Grade distribution percentage
+    - Student ranking table with GPA and class (Distinction/Credit/Pass/Fail)
+
+12. Print Result Slip (reports/print_result.php)
+    - No sidebar, no navbar — clean print layout
+    - Student info, result table, GPA summary
+    - Print button (hides on actual print via @media print)
+
+13. Users (users/index.php, users/add.php) — Admin only
+    - List, add, delete users
+    - Cannot delete your own account
+
+UI DESIGN RULES
+---------------
+Sidebar:
+  Background    #1a2d40
+  Text          #bcc8d4
+  Active link   #ffffff with left blue border
+  Width         250px fixed, full height, sticky
+
+Page body:
+  Background    #f4f6f9
+
+Cards:
+  Background    #ffffff
+  Shadow        0 1px 4px rgba(0,0,0,0.06)
+  Border        1px solid #e8ecf0
+
+Typography:
+  Font          Inter (Google Fonts)
+  Headings      Bold, #1a2d40
+  Body          #212529
+  Secondary     #6c757d
+
+Buttons:
+  Primary actions     Bootstrap btn-primary
+  Destructive         Bootstrap btn-danger
+  Table actions       btn-sm btn-outline-primary / btn-outline-danger
+
+PROHIBITED IN UI:
+  - Emojis (anywhere: text, labels, placeholders, icons, comments)
+  - Gradient backgrounds on content, cards, or body
+  - CSS animations or transition effects
+  - Bright or neon colors
+  - Decorative/illustrative icons
+  - Background images or patterns
+
+SECURITY REQUIREMENTS
+---------------------
+- Passwords: password_hash() and password_verify()
+- Database: PDO with prepared statements — never string concatenation in SQL
+- Sessions: session_start() via auth_check.php on all protected pages
+- Admin pages: check isAdmin() and redirect lecturer to dashboard if false
+- DELETE: POST method only — no GET-based deletion
+- CSRF: hidden token in all forms, verified on every POST submission
+- Validation: server-side for all inputs
+- Error display: no raw PHP errors shown in browser
+- Pattern: Post-Redirect-Get on all form submissions
+==========================================================
+END OF SPECIFICATION
+==========================================================
